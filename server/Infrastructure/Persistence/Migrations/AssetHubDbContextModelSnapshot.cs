@@ -134,7 +134,9 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AssetId");
+                    b.HasIndex("AssetId")
+                        .IsUnique()
+                        .HasFilter("[ReturnedAtUtc] IS NULL");
 
                     b.HasIndex("AssignedByUserId");
 

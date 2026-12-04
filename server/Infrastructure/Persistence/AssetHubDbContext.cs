@@ -71,6 +71,9 @@ public class AssetHubDbContext : DbContext
                 .HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.AssignedByUser).WithMany(x => x.CreatedAssignments)
                 .HasForeignKey(x => x.AssignedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.AssetId)
+                .IsUnique().HasFilter("[ReturnedAtUtc] IS NULL");
+            entity.HasIndex(x => x.EmployeeId);
         });
 
         // MaintenanceRecord Configuration
