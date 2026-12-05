@@ -1,6 +1,8 @@
+
 using System.Security.Claims;
 using Application.DTOs.Assignments;
 using Application.Interfaces;
+using Application.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -27,13 +29,17 @@ public class AssignmentsController : ControllerBase
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         if (!Guid.TryParse(userId, out var adminUserId))
+        {
             return Unauthorized();
+        }
 
         var result = await _assignmentService.AssignAsync(
             request, adminUserId, cancellationToken);
 
         if (!result.IsSuccess)
-            return BadRequest(new { message = result.Error });
+        {
+            return MapErrorResponse(result);
+        }
 
         return Ok(result.Data);
     }
@@ -44,7 +50,8 @@ public class AssignmentsController : ControllerBase
     public async Task<IActionResult> GetAll(
         CancellationToken cancellationToken)
     {
-        var assignments = await _assignmentService.GetAllAsync(cancellationToken);
+        var assignments = await _assignmentService.GetAllAsync(
+            cancellationToken);
 
         return Ok(assignments);
     }
@@ -56,10 +63,13 @@ public class AssignmentsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        var result = await _assignmentService.ReturnAsync(id, cancellationToken);
+        var result = await _assignmentService.ReturnAsync(
+            id, cancellationToken);
 
         if (!result.IsSuccess)
-            return BadRequest(new { message = result.Error });
+        {
+            return MapErrorResponse(result);
+        }
 
         return Ok(result.Data);
     }
@@ -73,7 +83,9 @@ public class AssignmentsController : ControllerBase
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         if (!Guid.TryParse(userId, out var employeeUserId))
+        {
             return Unauthorized();
+        }
 
         var assignments = await _assignmentService.GetMyActiveAssignmentsAsync(
             employeeUserId, cancellationToken);
@@ -90,11 +102,30 @@ public class AssignmentsController : ControllerBase
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         if (!Guid.TryParse(userId, out var employeeUserId))
+        {
             return Unauthorized();
+        }
 
         var assignments = await _assignmentService.GetMyAssignmentHistoryAsync(
             employeeUserId, cancellationToken);
 
         return Ok(assignments);
+    }
+
+    // Map operation errors to HTTP responses
+    private IActionResult MapErrorResponse(
+        AssignmentOperationResult<AssignmentResponseDto> result)
+    {
+        return result.ErrorType switch
+        {
+            OperationErrorType.NotFound =>
+                NotFound(new { message = result.Error }),
+
+            OperationErrorType.Conflict =>
+                Conflict(new { message = result.Error }),
+
+            _ =>
+                BadRequest(new { message = result.Error })
+        };
     }
 }

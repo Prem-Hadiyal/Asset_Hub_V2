@@ -1,7 +1,9 @@
+
 using Application.DTOs.Auth;
 using Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -11,17 +13,21 @@ namespace API.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+
     public AuthController(IAuthService authService)
     {
         _authService = authService;
     }
 
     [HttpPost("register")]
-    public async Task<IActionResult> Register(RegisterRequestDto request,
+    [EnableRateLimiting("auth-register")]
+    public async Task<IActionResult> Register(
+        RegisterRequestDto request,
         CancellationToken cancellationToken)
     {
         var result = await _authService.RegisterFirstAdminAsync(
-            request, cancellationToken
+            request,
+            cancellationToken
         );
 
         if (result is null)
@@ -36,10 +42,14 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
-    public async Task<IActionResult> Login(LoginRequestDto request, CancellationToken cancellationToken)
+    [EnableRateLimiting("auth-login")]
+    public async Task<IActionResult> Login(
+        LoginRequestDto request,
+        CancellationToken cancellationToken)
     {
         var result = await _authService.LoginAsync(
-            request, cancellationToken
+            request,
+            cancellationToken
         );
 
         if (result is null)

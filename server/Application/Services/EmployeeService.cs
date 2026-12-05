@@ -1,5 +1,6 @@
 using Application.DTOs.Employees;
 using Application.Interfaces;
+using Application.Results;
 using Domain.Entities;
 using Domain.Enums;
 
@@ -18,11 +19,12 @@ public class EmployeeService : IEmployeeService
         _passwordHasher = passwordHasher;
     }
 
-    public async Task<EmployeeResponseDto?> CreateAsync(
+    public async Task<EmployeeOperationResult<EmployeeResponseDto>> CreateAsync(
         CreateEmployeeRequestDto request,
         CancellationToken cancellationToken = default)
     {
         var email = request.Email.Trim().ToLowerInvariant();
+
         var passwordHash = _passwordHasher.HashPassword(request.Password);
 
         var user = new AppUser
@@ -51,9 +53,15 @@ public class EmployeeService : IEmployeeService
             employee,
             cancellationToken);
 
-        return createdEmployee is null
-            ? null
-            : MapToDto(createdEmployee);
+        if (createdEmployee is null)
+        {
+            return EmployeeOperationResult<EmployeeResponseDto>.Failure(
+                "An account with this email already exists.",
+                OperationErrorType.Conflict);
+        }
+
+        return EmployeeOperationResult<EmployeeResponseDto>.Success(
+            MapToDto(createdEmployee));
     }
 
     public async Task<IReadOnlyList<EmployeeResponseDto>> GetAllAsync(

@@ -1,3 +1,4 @@
+
 using Application.DTOs.Assignments;
 using Application.Interfaces;
 using Application.Results;
@@ -15,6 +16,7 @@ public class AssignmentService : IAssignmentService
         _assignmentRepository = assignmentRepository;
     }
 
+    // Assign Asset to Employee
     public async Task<AssignmentOperationResult<AssignmentResponseDto>> AssignAsync(
         CreateAssignmentRequestDto request,
         Guid assignedByUserId,
@@ -24,19 +26,43 @@ public class AssignmentService : IAssignmentService
             request.AssetId, cancellationToken);
 
         if (asset is null)
+        {
             return AssignmentOperationResult<AssignmentResponseDto>
-                .Failure("Asset not found.");
+                .Failure(
+                    "Asset not found.",
+                    OperationErrorType.NotFound
+                );
+        }
 
         if (asset.Status != AssetStatus.Available)
+        {
             return AssignmentOperationResult<AssignmentResponseDto>
-                .Failure("Asset is not available for assignment.");
+                .Failure(
+                    "Asset is not available for assignment.",
+                    OperationErrorType.Conflict
+                );
+        }
 
         var employee = await _assignmentRepository.GetEmployeeForAssignmentAsync(
             request.EmployeeId, cancellationToken);
 
-        if (employee is null || !employee.User.IsActive)
+        if (employee is null)
+        {
             return AssignmentOperationResult<AssignmentResponseDto>
-                .Failure("Employee not found or inactive.");
+                .Failure(
+                    "Employee not found.",
+                    OperationErrorType.NotFound
+                );
+        }
+
+        if (!employee.User.IsActive)
+        {
+            return AssignmentOperationResult<AssignmentResponseDto>
+                .Failure(
+                    "Inactive employees cannot receive assets.",
+                    OperationErrorType.Conflict
+                );
+        }
 
         asset.Status = AssetStatus.Assigned;
 
@@ -51,20 +77,24 @@ public class AssignmentService : IAssignmentService
             Notes = request.Notes?.Trim()
         };
 
-        await _assignmentRepository.CreateAsync(assignment, cancellationToken);
+        await _assignmentRepository.CreateAsync(
+            assignment, cancellationToken);
 
         return AssignmentOperationResult<AssignmentResponseDto>.Success(
             MapToDto(assignment));
     }
 
+    // Get All Assignments
     public async Task<IReadOnlyList<AssignmentResponseDto>> GetAllAsync(
         CancellationToken cancellationToken = default)
     {
-        var assignments = await _assignmentRepository.GetAllAsync(cancellationToken);
+        var assignments = await _assignmentRepository.GetAllAsync(
+            cancellationToken);
 
         return assignments.Select(MapToDto).ToList();
     }
 
+    // Return Assigned Asset
     public async Task<AssignmentOperationResult<AssignmentResponseDto>> ReturnAsync(
         Guid assignmentId,
         CancellationToken cancellationToken = default)
@@ -73,12 +103,22 @@ public class AssignmentService : IAssignmentService
             assignmentId, cancellationToken);
 
         if (assignment is null)
+        {
             return AssignmentOperationResult<AssignmentResponseDto>
-                .Failure("Assignment not found.");
+                .Failure(
+                    "Assignment not found.",
+                    OperationErrorType.NotFound
+                );
+        }
 
         if (assignment.ReturnedAtUtc.HasValue)
+        {
             return AssignmentOperationResult<AssignmentResponseDto>
-                .Failure("This asset has already been returned.");
+                .Failure(
+                    "This asset has already been returned.",
+                    OperationErrorType.Conflict
+                );
+        }
 
         assignment.ReturnedAtUtc = DateTime.UtcNow;
         assignment.Asset.Status = AssetStatus.Available;
@@ -89,6 +129,7 @@ public class AssignmentService : IAssignmentService
             MapToDto(assignment));
     }
 
+    // Get Employee's Active Assignments
     public async Task<IReadOnlyList<AssignmentResponseDto>> GetMyActiveAssignmentsAsync(
         Guid userId,
         CancellationToken cancellationToken = default)
@@ -99,6 +140,7 @@ public class AssignmentService : IAssignmentService
         return assignments.Select(MapToDto).ToList();
     }
 
+    // Get Employee's Assignment History
     public async Task<IReadOnlyList<AssignmentResponseDto>> GetMyAssignmentHistoryAsync(
         Guid userId,
         CancellationToken cancellationToken = default)
@@ -109,6 +151,7 @@ public class AssignmentService : IAssignmentService
         return assignments.Select(MapToDto).ToList();
     }
 
+    // Map Entity to Response DTO
     private static AssignmentResponseDto MapToDto(AssetAssignment assignment)
     {
         return new AssignmentResponseDto

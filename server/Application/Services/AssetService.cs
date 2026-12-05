@@ -16,6 +16,7 @@ public class AssetService : IAssetService
         _repository = repository;
     }
 
+    // Create Asset
     public async Task<AssetOperationResult<AssetResponseDto>> CreateAsync(
         CreateAssetRequestDto request,
         CancellationToken cancellationToken = default)
@@ -26,14 +27,20 @@ public class AssetService : IAssetService
                 request.CategoryId, cancellationToken))
         {
             return AssetOperationResult<AssetResponseDto>
-                .Failure("CategoryNotFoundOrInactive");
+                .Failure(
+                    "The selected category does not exist or is inactive.",
+                    OperationErrorType.Validation
+                );
         }
 
         if (await _repository.AssetTagExistsAsync(
                 assetTag, null, cancellationToken))
         {
             return AssetOperationResult<AssetResponseDto>
-                .Failure("DuplicateAssetTag");
+                .Failure(
+                    "An asset with this Asset Tag already exists.",
+                    OperationErrorType.Conflict
+                );
         }
 
         var asset = new Asset
@@ -55,14 +62,16 @@ public class AssetService : IAssetService
 
         if (created is null)
         {
-            return AssetOperationResult<AssetResponseDto>
-                .Failure("AssetCreationFailed");
+            throw new InvalidOperationException(
+                "Asset creation failed."
+            );
         }
 
         return AssetOperationResult<AssetResponseDto>
             .Success(MapToResponse(created));
     }
 
+    // Get All Assets
     public async Task<IReadOnlyList<AssetResponseDto>> GetAllAsync(
         CancellationToken cancellationToken = default)
     {
@@ -71,6 +80,7 @@ public class AssetService : IAssetService
         return assets.Select(MapToResponse).ToList();
     }
 
+    // Get Asset By ID
     public async Task<AssetResponseDto?> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default)
@@ -81,6 +91,7 @@ public class AssetService : IAssetService
         return asset is null ? null : MapToResponse(asset);
     }
 
+    // Update Asset
     public async Task<AssetOperationResult<AssetResponseDto>> UpdateAsync(
         Guid id,
         UpdateAssetRequestDto request,
@@ -92,20 +103,29 @@ public class AssetService : IAssetService
         if (asset is null)
         {
             return AssetOperationResult<AssetResponseDto>
-                .Failure("AssetNotFound");
+                .Failure(
+                    "Asset not found.",
+                    OperationErrorType.NotFound
+                );
         }
 
         if (asset.Status == AssetStatus.Retired)
         {
             return AssetOperationResult<AssetResponseDto>
-                .Failure("RetiredAssetCannotBeUpdated");
+                .Failure(
+                    "A retired asset cannot be updated.",
+                    OperationErrorType.Conflict
+                );
         }
 
         if (!await _repository.IsActiveCategoryAsync(
                 request.CategoryId, cancellationToken))
         {
             return AssetOperationResult<AssetResponseDto>
-                .Failure("CategoryNotFoundOrInactive");
+                .Failure(
+                    "The selected category does not exist or is inactive.",
+                    OperationErrorType.Validation
+                );
         }
 
         var assetTag = request.AssetTag.Trim().ToUpperInvariant();
@@ -114,7 +134,10 @@ public class AssetService : IAssetService
                 assetTag, id, cancellationToken))
         {
             return AssetOperationResult<AssetResponseDto>
-                .Failure("DuplicateAssetTag");
+                .Failure(
+                    "An asset with this Asset Tag already exists.",
+                    OperationErrorType.Conflict
+                );
         }
 
         asset.CategoryId = request.CategoryId;
@@ -135,13 +158,17 @@ public class AssetService : IAssetService
         if (updatedAsset is null)
         {
             return AssetOperationResult<AssetResponseDto>
-                .Failure("AssetNotFound");
+                .Failure(
+                    "Asset not found.",
+                    OperationErrorType.NotFound
+                );
         }
 
         return AssetOperationResult<AssetResponseDto>
             .Success(MapToResponse(updatedAsset));
     }
 
+    // Retire Asset
     public async Task<bool> RetireAsync(
         Guid id,
         CancellationToken cancellationToken = default)
@@ -149,7 +176,12 @@ public class AssetService : IAssetService
         var asset = await _repository.GetByIdAsync(
             id, cancellationToken);
 
-        if (asset is null || asset.Status != AssetStatus.Available)
+        if (asset is null)
+        {
+            throw new KeyNotFoundException("Asset not found.");
+        }
+
+        if (asset.Status != AssetStatus.Available)
         {
             return false;
         }
@@ -161,6 +193,7 @@ public class AssetService : IAssetService
         return true;
     }
 
+    // Clean optional string values
     private static string? Clean(string? value)
     {
         return string.IsNullOrWhiteSpace(value)
@@ -168,6 +201,7 @@ public class AssetService : IAssetService
             : value.Trim();
     }
 
+    // Map Entity to Response DTO
     private static AssetResponseDto MapToResponse(Asset asset)
     {
         return new AssetResponseDto

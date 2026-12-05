@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Application.DTOs.Employees;
 using Application.Interfaces;
+using Application.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -27,15 +28,12 @@ public class EmployeesController : ControllerBase
             request,
             cancellationToken);
 
-        if (result is null)
+        if (!result.IsSuccess)
         {
-            return Conflict(new
-            {
-                message = "An account with this email already exists."
-            });
+            return MapErrorResponse(result.Error!, result.ErrorType);
         }
 
-        return Ok(result);
+        return StatusCode(StatusCodes.Status201Created, result.Data);
     }
 
     [HttpGet]
@@ -75,5 +73,17 @@ public class EmployeesController : ControllerBase
         }
 
         return Ok(employee);
+    }
+
+    private IActionResult MapErrorResponse(
+        string error,
+        OperationErrorType? errorType)
+    {
+        return errorType switch
+        {
+            OperationErrorType.NotFound => NotFound(new { message = error }),
+            OperationErrorType.Conflict => Conflict(new { message = error }),
+            _ => BadRequest(new { message = error })
+        };
     }
 }

@@ -1,5 +1,7 @@
+
 using Application.DTOs.Categories;
 using Application.Interfaces;
+using Application.Results;
 using Domain.Entities;
 
 namespace Application.Services;
@@ -13,18 +15,23 @@ public class CategoryService : ICategoryService
         _categoryRepository = categoryRepository;
     }
 
-    public async Task<CategoryResponseDto?> CreateAsync(
+    // Create Category
+    public async Task<CategoryOperationResult<CategoryResponseDto>> CreateAsync(
         CreateCategoryRequestDto request,
         CancellationToken cancellationToken = default)
     {
         var name = request.Name.Trim();
 
-        var nameExists = await _categoryRepository.NameExistsAsync(
-            name,
-            cancellationToken: cancellationToken);
-
-        if (nameExists)
-            return null;
+        if (await _categoryRepository.NameExistsAsync(
+                name,
+                cancellationToken: cancellationToken))
+        {
+            return CategoryOperationResult<CategoryResponseDto>
+                .Failure(
+                    "A category with this name already exists.",
+                    OperationErrorType.Conflict
+                );
+        }
 
         var category = new AssetCategory
         {
@@ -37,11 +44,18 @@ public class CategoryService : ICategoryService
             category,
             cancellationToken);
 
-        return createdCategory is null
-            ? null
-            : MapToDto(createdCategory);
+        if (createdCategory is null)
+        {
+            throw new InvalidOperationException(
+                "Category creation failed."
+            );
+        }
+
+        return CategoryOperationResult<CategoryResponseDto>
+            .Success(MapToDto(createdCategory));
     }
 
+    // Get All Categories
     public async Task<IReadOnlyList<CategoryResponseDto>> GetAllAsync(
         CancellationToken cancellationToken = default)
     {
@@ -51,7 +65,8 @@ public class CategoryService : ICategoryService
         return categories.Select(MapToDto).ToList();
     }
 
-    public async Task<CategoryResponseDto?> UpdateAsync(
+    // Update Category
+    public async Task<CategoryOperationResult<CategoryResponseDto>> UpdateAsync(
         Guid id,
         UpdateCategoryRequestDto request,
         CancellationToken cancellationToken = default)
@@ -61,17 +76,27 @@ public class CategoryService : ICategoryService
             cancellationToken);
 
         if (category is null || !category.IsActive)
-            return null;
+        {
+            return CategoryOperationResult<CategoryResponseDto>
+                .Failure(
+                    "Category not found or inactive.",
+                    OperationErrorType.NotFound
+                );
+        }
 
         var name = request.Name.Trim();
 
-        var nameExists = await _categoryRepository.NameExistsAsync(
-            name,
-            id,
-            cancellationToken);
-
-        if (nameExists)
-            return null;
+        if (await _categoryRepository.NameExistsAsync(
+                name,
+                id,
+                cancellationToken))
+        {
+            return CategoryOperationResult<CategoryResponseDto>
+                .Failure(
+                    "A category with this name already exists.",
+                    OperationErrorType.Conflict
+                );
+        }
 
         category.Name = name;
         category.Description = request.Description?.Trim();
@@ -80,9 +105,18 @@ public class CategoryService : ICategoryService
             category,
             cancellationToken);
 
-        return updated ? MapToDto(category) : null;
+        if (!updated)
+        {
+            throw new InvalidOperationException(
+                "Category update failed."
+            );
+        }
+
+        return CategoryOperationResult<CategoryResponseDto>
+            .Success(MapToDto(category));
     }
 
+    // Deactivate Category
     public async Task<bool> DeactivateAsync(
         Guid id,
         CancellationToken cancellationToken = default)
@@ -92,13 +126,16 @@ public class CategoryService : ICategoryService
             cancellationToken);
 
         if (category is null || !category.IsActive)
+        {
             return false;
+        }
 
         return await _categoryRepository.DeactivateAsync(
             category,
             cancellationToken);
     }
 
+    // Activate Category
     public async Task<bool> ActivateAsync(
         Guid id,
         CancellationToken cancellationToken = default)
@@ -108,13 +145,16 @@ public class CategoryService : ICategoryService
             cancellationToken);
 
         if (category is null || category.IsActive)
+        {
             return false;
+        }
 
         return await _categoryRepository.ActivateAsync(
             category,
             cancellationToken);
     }
 
+    // Map Entity to Response DTO
     private static CategoryResponseDto MapToDto(
         AssetCategory category)
     {

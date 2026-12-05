@@ -1,17 +1,19 @@
+
 using Application.DTOs.Categories;
+using Application.Results;
 
 namespace Application.Interfaces;
 
 public interface ICategoryService
 {
-    Task<CategoryResponseDto?> CreateAsync(
+    Task<CategoryOperationResult<CategoryResponseDto>> CreateAsync(
         CreateCategoryRequestDto request,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<CategoryResponseDto>> GetAllAsync(
         CancellationToken cancellationToken = default);
 
-    Task<CategoryResponseDto?> UpdateAsync(
+    Task<CategoryOperationResult<CategoryResponseDto>> UpdateAsync(
         Guid id,
         UpdateCategoryRequestDto request,
         CancellationToken cancellationToken = default);

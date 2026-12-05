@@ -1,6 +1,7 @@
 
 using Application.DTOs.Assets;
 using Application.Interfaces;
+using Application.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,6 +19,7 @@ public class AssetsController : ControllerBase
         _assetService = assetService;
     }
 
+    // Create Asset
     [HttpPost]
     public async Task<IActionResult> Create(
         [FromBody] CreateAssetRequestDto request,
@@ -28,23 +30,7 @@ public class AssetsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error switch
-            {
-                "DuplicateAssetTag" => Conflict(new
-                {
-                    message = "An asset with this Asset Tag already exists."
-                }),
-
-                "AssetCreationFailed" => StatusCode(500, new
-                {
-                    message = "Asset creation failed."
-                }),
-
-                _ => BadRequest(new
-                {
-                    message = "The selected category does not exist or is inactive."
-                })
-            };
+            return MapErrorResponse(result);
         }
 
         return CreatedAtAction(
@@ -53,6 +39,7 @@ public class AssetsController : ControllerBase
             result.Data);
     }
 
+    // Get All Assets
     [HttpGet]
     public async Task<IActionResult> GetAll(
         CancellationToken cancellationToken)
@@ -62,6 +49,7 @@ public class AssetsController : ControllerBase
         return Ok(assets);
     }
 
+    // Get Asset By ID
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(
         Guid id,
@@ -81,6 +69,7 @@ public class AssetsController : ControllerBase
         return Ok(asset);
     }
 
+    // Update Asset
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(
         Guid id,
@@ -92,33 +81,13 @@ public class AssetsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return result.Error switch
-            {
-                "AssetNotFound" => NotFound(new
-                {
-                    message = "Asset not found."
-                }),
-
-                "DuplicateAssetTag" => Conflict(new
-                {
-                    message = "An asset with this Asset Tag already exists."
-                }),
-
-                "RetiredAssetCannotBeUpdated" => Conflict(new
-                {
-                    message = "A retired asset cannot be updated."
-                }),
-
-                _ => BadRequest(new
-                {
-                    message = "The selected category does not exist or is inactive."
-                })
-            };
+            return MapErrorResponse(result);
         }
 
         return Ok(result.Data);
     }
 
+    // Retire Asset
     [HttpPatch("{id:guid}/retire")]
     public async Task<IActionResult> Retire(
         Guid id,
@@ -131,7 +100,7 @@ public class AssetsController : ControllerBase
         {
             return Conflict(new
             {
-                message = "Asset not found or cannot be retired. Only available assets can be retired."
+                message = "Only available assets can be retired."
             });
         }
 
@@ -139,5 +108,22 @@ public class AssetsController : ControllerBase
         {
             message = "Asset retired successfully."
         });
+    }
+
+    // Map operation errors to HTTP responses
+    private IActionResult MapErrorResponse(
+        AssetOperationResult<AssetResponseDto> result)
+    {
+        return result.ErrorType switch
+        {
+            OperationErrorType.NotFound =>
+                NotFound(new { message = result.Error }),
+
+            OperationErrorType.Conflict =>
+                Conflict(new { message = result.Error }),
+
+            _ =>
+                BadRequest(new { message = result.Error })
+        };
     }
 }

@@ -1,17 +1,18 @@
 using System.ComponentModel.DataAnnotations;
+using Application.Validation;
 
 namespace Application.DTOs.Assets;
 
 public class CreateAssetRequestDto
 {
-    [Required]
+    [NotEmptyGuid]
     public Guid CategoryId { get; set; }
 
-    [Required]
+    [RequiredText]
     [MaxLength(50)]
     public string AssetTag { get; set; } = string.Empty;
 
-    [Required]
+    [RequiredText]
     [MaxLength(150)]
     public string Name { get; set; } = string.Empty;
 
@@ -29,6 +30,6 @@ public class CreateAssetRequestDto
 
     public DateTime? PurchaseDate { get; set; }
 
-    [Range(typeof(decimal), "0", "999999999999")]
+    [Range(typeof(decimal), "0", "9999999999999999.99")]
     public decimal? PurchaseCost { get; set; }
 }

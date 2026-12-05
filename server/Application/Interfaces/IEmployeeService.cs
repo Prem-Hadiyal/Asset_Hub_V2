@@ -1,10 +1,11 @@
 using Application.DTOs.Employees;
+using Application.Results;
 
 namespace Application.Interfaces;
 
 public interface IEmployeeService
 {
-    Task<EmployeeResponseDto?> CreateAsync(
+    Task<EmployeeOperationResult<EmployeeResponseDto>> CreateAsync(
         CreateEmployeeRequestDto request,
         CancellationToken cancellationToken = default);
 

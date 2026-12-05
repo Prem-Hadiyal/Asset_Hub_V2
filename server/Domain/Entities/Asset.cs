@@ -1,4 +1,6 @@
+
 using Domain.Enums;
+
 namespace Domain.Entities;
 
 public class Asset
@@ -15,8 +17,16 @@ public class Asset
     public decimal? PurchaseCost { get; set; }
     public AssetStatus Status { get; set; } = AssetStatus.Available;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    // SQL Server concurrency token
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
+
     // Navigation Properties
     public AssetCategory Category { get; set; } = null!;
-    public ICollection<AssetAssignment> Assignments { get; set; } = new List<AssetAssignment>();
-    public ICollection<MaintenanceRecord> MaintenanceRecords { get; set; } = new List<MaintenanceRecord>();
+
+    public ICollection<AssetAssignment> Assignments { get; set; }
+        = new List<AssetAssignment>();
+
+    public ICollection<MaintenanceRecord> MaintenanceRecords { get; set; }
+        = new List<MaintenanceRecord>();
 }

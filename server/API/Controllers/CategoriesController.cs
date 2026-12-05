@@ -1,5 +1,7 @@
+
 using Application.DTOs.Categories;
 using Application.Interfaces;
+using Application.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,6 +19,7 @@ public class CategoriesController : ControllerBase
         _categoryService = categoryService;
     }
 
+    // Create Category
     [HttpPost]
     public async Task<IActionResult> Create(
         CreateCategoryRequestDto request,
@@ -26,17 +29,15 @@ public class CategoriesController : ControllerBase
             request,
             cancellationToken);
 
-        if (result is null)
+        if (!result.IsSuccess)
         {
-            return Conflict(new
-            {
-                message = "A category with this name already exists."
-            });
+            return MapErrorResponse(result);
         }
 
-        return Ok(result);
+        return Ok(result.Data);
     }
 
+    // Get All Categories
     [HttpGet]
     public async Task<IActionResult> GetAll(
         CancellationToken cancellationToken)
@@ -47,6 +48,7 @@ public class CategoriesController : ControllerBase
         return Ok(categories);
     }
 
+    // Update Category
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(
         Guid id,
@@ -58,17 +60,15 @@ public class CategoriesController : ControllerBase
             request,
             cancellationToken);
 
-        if (result is null)
+        if (!result.IsSuccess)
         {
-            return NotFound(new
-            {
-                message = "Category not found, inactive, or name already exists."
-            });
+            return MapErrorResponse(result);
         }
 
-        return Ok(result);
+        return Ok(result.Data);
     }
 
+    // Deactivate Category
     [HttpPatch("{id:guid}/deactivate")]
     public async Task<IActionResult> Deactivate(
         Guid id,
@@ -89,6 +89,7 @@ public class CategoriesController : ControllerBase
         return NoContent();
     }
 
+    // Activate Category
     [HttpPatch("{id:guid}/activate")]
     public async Task<IActionResult> Activate(
         Guid id,
@@ -110,5 +111,22 @@ public class CategoriesController : ControllerBase
         {
             message = "Category activated successfully."
         });
+    }
+
+    // Map operation errors to HTTP responses
+    private IActionResult MapErrorResponse(
+        CategoryOperationResult<CategoryResponseDto> result)
+    {
+        return result.ErrorType switch
+        {
+            OperationErrorType.NotFound =>
+                NotFound(new { message = result.Error }),
+
+            OperationErrorType.Conflict =>
+                Conflict(new { message = result.Error }),
+
+            _ =>
+                BadRequest(new { message = result.Error })
+        };
     }
 }
